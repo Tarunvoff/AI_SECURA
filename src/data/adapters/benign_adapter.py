@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from datasets import load_dataset
+from src.data.safety.minor_content_filter import filter_rows_for_safety
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
@@ -90,6 +91,7 @@ def generate_benign_dataset(target_count: int = 40000) -> List[Dict[str, Any]]:
         except Exception as e2:
             logger.error(f"Fallback HuggingFace dataset load failed: {e2}")
 
+    dataset_rows = filter_rows_for_safety(dataset_rows, logger=logger)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         for r in dataset_rows:

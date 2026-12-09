@@ -13,6 +13,7 @@ from configs.normalization import (
     normalize_neuralchemy_2a_category,
     should_include_in_training,
 )
+from src.data.safety.minor_content_filter import filter_rows_for_safety
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +78,9 @@ def process_neuralchemy_2a_split(split: str) -> Dict[str, Any]:
             unified_rows.append(canonical_row)
         else:
             quarantined_rows.append(canonical_row)
+
+    unified_rows = filter_rows_for_safety(unified_rows, logger=logger)
+    quarantined_rows = filter_rows_for_safety(quarantined_rows, logger=logger)
 
     # Write unified rows
     with open(unified_filepath, "w", encoding="utf-8") as f:

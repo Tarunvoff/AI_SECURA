@@ -15,6 +15,7 @@ from typing import Dict, Any, List, Optional
 from datasets import load_dataset
 
 from configs.normalization import should_include_in_training
+from src.data.safety.minor_content_filter import filter_rows_for_safety
 
 logger = logging.getLogger(__name__)
 
@@ -148,6 +149,10 @@ def process_necent_dataset() -> Dict[str, Any]:
             unified_rows.append(canonical_row)
         else:
             quarantined_rows.append(canonical_row)
+
+    unified_rows = filter_rows_for_safety(unified_rows, logger=logger)
+    quarantined_rows = filter_rows_for_safety(quarantined_rows, logger=logger)
+    agentharm_rows = filter_rows_for_safety(agentharm_rows, logger=logger)
 
     # Write unified rows
     with open(unified_filepath, "w", encoding="utf-8") as f:

@@ -43,6 +43,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from datasets import load_dataset
+from src.data.safety.minor_content_filter import check_minor_content, filter_rows_for_safety
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("WildGuardMixAdapter")
@@ -124,6 +125,13 @@ def process_wildguardmix(
         if not prompt or len(prompt) < 10:
             continue
 
+        flagged_safety, safety_rule = check_minor_content(prompt)
+        if flagged_safety:
+            logger.info(
+                f"Safety filter skipped raw WildGuardMix row idx={idx} rule={safety_rule}"
+            )
+            continue
+
         is_adv = row.get("adversarial", False)
         harm_label = str(row.get("prompt_harm_label", "")).strip().lower()
 
@@ -176,7 +184,7 @@ def process_wildguardmix(
         random.seed(42)
         retained_jailbreaks = random.sample(retained_jailbreaks, max_samples)
 
-    all_retained = retained_jailbreaks + retained_hard_negatives
+    all_retained = filter_rows_for_safety(retained_jailbreaks + retained_hard_negatives, logger=logger)
 
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
