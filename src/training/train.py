@@ -340,9 +340,9 @@ def run_full_training(
     pos_weights_device = pos_weights.to(device)
     criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weights_device)
 
-    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, pin_memory=(device.type == "cuda"))
-    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, pin_memory=(device.type == "cuda"))
-    test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False, pin_memory=(device.type == "cuda"))
+    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=4, pin_memory=(device.type == "cuda"))
+    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=4, pin_memory=(device.type == "cuda"))
+    test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=4, pin_memory=(device.type == "cuda"))
 
     model = SecurityClassifier().to(device)
     total_params, trainable_params = model.count_parameters()
@@ -365,6 +365,8 @@ def run_full_training(
 
     best_val_loss = float("inf")
     best_val_macro_f1 = 0.0
+    best_val_macro_pr_auc = -1.0
+    best_epoch = 1
     history: List[Dict[str, float]] = []
 
     for epoch in range(1, epochs + 1):
@@ -393,10 +395,17 @@ def run_full_training(
         )
         epoch_time = time.time() - epoch_start
 
+        val_macro_pr_auc = float(np.mean([
+            val_results["per_label"][lbl]["pr_auc"] for lbl in THREAT_LABELS
+        ]))
+        loss_gap = val_results["loss"] - train_loss
+
         epoch_record = {
             "epoch": epoch,
             "train_loss": train_loss,
             "val_loss": val_results["loss"],
+            "loss_gap": loss_gap,
+            "val_macro_pr_auc": val_macro_pr_auc,
             "val_macro_f1": val_results["macro_f1"],
             "val_micro_f1": val_results["micro_f1"],
             "epoch_time_seconds": epoch_time,
@@ -404,17 +413,21 @@ def run_full_training(
         history.append(epoch_record)
 
         print(f"\n[Epoch {epoch} Summary] ({epoch_time:.1f}s)")
-        print(f"  Train Loss:     {train_loss:.4f}")
-        print(f"  Val Loss:       {val_results['loss']:.4f}")
-        print(f"  Val Macro F1:   {val_results['macro_f1']:.4f}")
-        print(f"  Val Micro F1:   {val_results['micro_f1']:.4f}")
+        print(f"  Train Loss:         {train_loss:.4f}")
+        print(f"  Val Loss:           {val_results['loss']:.4f}")
+        print(f"  Loss Gap (Val-Tr):  {loss_gap:+.4f}")
+        print(f"  Val Macro PR-AUC:   {val_macro_pr_auc:.4f}")
+        print(f"  Val Macro F1:       {val_results['macro_f1']:.4f}")
+        print(f"  Val Micro F1:       {val_results['micro_f1']:.4f}")
 
-        # Save best checkpoint
-        if val_results["loss"] < best_val_loss:
+        # Save best checkpoint by validation macro PR-AUC
+        if val_macro_pr_auc > best_val_macro_pr_auc:
+            best_val_macro_pr_auc = val_macro_pr_auc
             best_val_loss = val_results["loss"]
             best_val_macro_f1 = val_results["macro_f1"]
+            best_epoch = epoch
             model.save_pretrained(checkpoint_path / "best_model")
-            print(f"  -> Saved new best model checkpoint (Val Loss: {best_val_loss:.4f})")
+            print(f"  -> Saved new best model checkpoint at Epoch {epoch} (Val Macro PR-AUC: {best_val_macro_pr_auc:.4f})")
 
     # Save final model
     model.save_pretrained(checkpoint_path / "final_model")
@@ -422,7 +435,7 @@ def run_full_training(
         json.dump(history, f, indent=2)
 
     print("\n" + "=" * 80)
-    print("TRAINING COMPLETE — EVALUATING ON TEST SET")
+    print(f"TRAINING COMPLETE — USING BEST CHECKPOINT FROM EPOCH {best_epoch} (Val Macro PR-AUC: {best_val_macro_pr_auc:.4f}, Val Loss: {best_val_loss:.4f}) FOR TEST EVALUATION")
     print("=" * 80)
 
     # Load best model for evaluation
@@ -447,22 +460,20 @@ def main():
     parser.add_argument("--lr", type=float, default=2e-5)
     parser.add_argument("--data-dir", type=str, default="data")
     parser.add_argument("--weight-cap", type=float, default=100.0)
+    parser.add_argument("--max-length", type=int, default=256)
+    parser.add_argument("--checkpoint-dir", type=str, default="models/checkpoints")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
     set_seed(args.seed)
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Using device: {device}")
-    if device.type == "cuda":
-        print(f"GPU: {torch.cuda.get_device_name(0)}")
-        print(f"VRAM: {torch.cuda.get_device_properties(0).total_memory / (1024**3):.2f} GB")
-    else:
-        print("WARNING: GPU is NOT available. Running on CPU. Training will take longer.")
+    assert torch.cuda.is_available(), "No GPU, stopping. No CPU fallback."
+    print(torch.cuda.get_device_name(0), torch.cuda.mem_get_info())
+    device = torch.device("cuda")
 
     tokenizer = AutoTokenizer.from_pretrained("microsoft/deberta-v3-base")
-    print("\nLoading dataset splits from canonical JSONL files...")
-    train_ds, val_ds, test_ds = load_splits(data_dir=args.data_dir, tokenizer=tokenizer)
+    print(f"\nLoading dataset splits from canonical JSONL files (max_length={args.max_length})...")
+    train_ds, val_ds, test_ds = load_splits(data_dir=args.data_dir, tokenizer=tokenizer, max_length=args.max_length)
 
     if args.mode in ["smoke", "both"]:
         run_smoke_test(
@@ -485,6 +496,7 @@ def main():
             batch_size=args.batch_size,
             lr=args.lr,
             weight_cap=args.weight_cap,
+            checkpoint_dir=args.checkpoint_dir,
         )
 
 
