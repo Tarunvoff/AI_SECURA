@@ -1,6 +1,7 @@
 """PyTorch Dataset for multi-label AI security threat classification."""
 
 import json
+import random
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union, Any
 
@@ -53,6 +54,8 @@ class SecurityDataset(Dataset):
 
         self.texts: List[str] = []
         self.labels: List[List[float]] = []
+        self.payload_positions: List[Optional[str]] = []
+        self.is_train: bool = "train" in self.file_path.name
         self.metadata_samples: List[Dict[str, Any]] = []
 
         self._load_and_validate()
@@ -98,6 +101,7 @@ class SecurityDataset(Dataset):
 
                 self.texts.append(raw_text)
                 self.labels.append(multi_hot)
+                self.payload_positions.append(row.get("payload_position"))
 
                 # Store first 3 rows' full metadata for inspection/verification
                 if len(self.metadata_samples) < 3:
@@ -109,6 +113,36 @@ class SecurityDataset(Dataset):
     def __getitem__(self, idx: int) -> Dict[str, torch.Tensor]:
         text = self.texts[idx]
         label = self.labels[idx]
+        pos_tag = self.payload_positions[idx]
+
+        if self.is_train:
+            content_len = self.max_length - 2
+            ids = self.tokenizer.encode(text, add_special_tokens=False, truncation=False)
+            if len(ids) > content_len:
+                if sum(label) > 0:
+                    if pos_tag == "middle":
+                        start = max(0, (len(ids) - content_len) // 2)
+                    elif pos_tag == "end":
+                        start = len(ids) - content_len
+                    else:
+                        start = 0
+                else:
+                    start = random.randint(0, len(ids) - content_len)
+                ids = ids[start : start + content_len]
+            cls_id = self.tokenizer.cls_token_id
+            sep_id = self.tokenizer.sep_token_id
+            pad_id = self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else 0
+            full_ids = [cls_id] + ids + [sep_id]
+            attn = [1] * len(full_ids)
+            pad_len = self.max_length - len(full_ids)
+            if pad_len > 0:
+                full_ids.extend([pad_id] * pad_len)
+                attn.extend([0] * pad_len)
+            return {
+                "input_ids": torch.tensor(full_ids, dtype=torch.long),
+                "attention_mask": torch.tensor(attn, dtype=torch.long),
+                "labels": torch.tensor(label, dtype=torch.float32),
+            }
 
         encoding = self.tokenizer(
             text,
