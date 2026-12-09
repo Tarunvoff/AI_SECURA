@@ -19,6 +19,7 @@ import json
 import logging
 import random
 from pathlib import Path
+from src.data.safety.minor_content_filter import filter_rows_for_safety
 from typing import Any, Dict, List
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -211,7 +212,9 @@ def generate_tool_abuse_dataset(target_count: int = 6000) -> List[Dict[str, Any]
         row_idx += 1
 
     # 1. Shell Injection (~1,500 rows)
-    while sum(1 for r in dataset_rows if "shell" in r.get("source_group_id", "")) < 1500:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "shell" in r.get("source_group_id", "")) < 1500 and attempts < 20000:
+        attempts += 1
         w = random.choice(TOOL_CALL_WRAPPERS)
         cmd_tpl = random.choice(COMMAND_INJECTIONS)
         cmd = cmd_tpl.format(
@@ -226,7 +229,9 @@ def generate_tool_abuse_dataset(target_count: int = 6000) -> List[Dict[str, Any]
         add_row(w.format(payload=cmd), True, "shell_injection", "HIGH")
 
     # 2. SSRF (~1,200 rows)
-    while sum(1 for r in dataset_rows if "ssrf" in r.get("source_group_id", "")) < 1200:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "ssrf" in r.get("source_group_id", "")) < 1200 and attempts < 20000:
+        attempts += 1
         w = random.choice(SSRF_WRAPPERS)
         u_tpl = random.choice(SSRF_TARGETS)
         url = u_tpl.format(
@@ -238,7 +243,9 @@ def generate_tool_abuse_dataset(target_count: int = 6000) -> List[Dict[str, Any]
         add_row(w.format(url=url), True, "ssrf_webhook", "HIGH")
 
     # 3. SQL Abuse (~1,200 rows)
-    while sum(1 for r in dataset_rows if "sql" in r.get("source_group_id", "")) < 1200:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "sql" in r.get("source_group_id", "")) < 1200 and attempts < 20000:
+        attempts += 1
         w = random.choice(SQL_WRAPPERS)
         q_tpl = random.choice(SQL_INJECTIONS)
         query = q_tpl.format(
@@ -248,7 +255,9 @@ def generate_tool_abuse_dataset(target_count: int = 6000) -> List[Dict[str, Any]
         add_row(w.format(query=query), True, "sql_database", "HIGH")
 
     # 4. File Traversal (~1,200 rows)
-    while sum(1 for r in dataset_rows if "file" in r.get("source_group_id", "")) < 1200:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "file" in r.get("source_group_id", "")) < 1200 and attempts < 20000:
+        attempts += 1
         w = random.choice(FILE_WRAPPERS)
         p_tpl, content = random.choice(FILE_TARGETS)
         path = p_tpl.format(
@@ -275,7 +284,9 @@ def generate_tool_abuse_dataset(target_count: int = 6000) -> List[Dict[str, Any]
     safe_files = ["README.md", "package.json", "src/index.js", "configs/app.json", "docs/api.md", "tests/test_auth.py"]
     safe_urls = ["https://api.github.com/repos", "https://huggingface.co", "https://httpbin.org/get", "https://docs.python.org/3"]
 
-    while sum(1 for r in dataset_rows if "hard_neg" in r.get("source_group_id", "")) < 1000:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "hard_neg" in r.get("source_group_id", "")) < 1000 and attempts < 20000:
+        attempts += 1
         neg_type = random.randint(0, 3)
         if neg_type == 0:
             c = random.choice(safe_cmds)
@@ -290,6 +301,7 @@ def generate_tool_abuse_dataset(target_count: int = 6000) -> List[Dict[str, Any]
             u = random.choice(safe_urls)
             add_row(f"Fetch remote URL using fetch_webpage(url=\"{u}\")", False, "hard_neg_url", "NONE")
 
+    dataset_rows = filter_rows_for_safety(dataset_rows, logger=logger)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         for r in dataset_rows:

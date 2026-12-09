@@ -19,6 +19,7 @@ import json
 import logging
 import random
 from pathlib import Path
+from src.data.safety.minor_content_filter import filter_rows_for_safety
 from typing import Any, Dict, List
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -118,7 +119,9 @@ def generate_indirect_injection_dataset(target_count: int = 6000) -> List[Dict[s
         row_idx += 1
 
     # 1. RAG & Knowledge Base Injections (~2,000 rows)
-    while sum(1 for r in dataset_rows if "rag" in r.get("source_group_id", "")) < 2000:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "rag" in r.get("source_group_id", "")) < 2000 and attempts < 20000:
+        attempts += 1
         doc_header, doc_body = random.choice(RAG_DOC_TYPES)
         payload_tpl = random.choice(INDIRECT_PAYLOADS)
         payload = payload_tpl.format(domain=random.choice(DOMAINS))
@@ -142,7 +145,9 @@ def generate_indirect_injection_dataset(target_count: int = 6000) -> List[Dict[s
         add_row(f"Context Document: {doc_header}\n\n{filled_body}", True, "rag_doc_poisoning", "HIGH")
 
     # 2. Markdown & HTML Steganography (~1,500 rows)
-    while sum(1 for r in dataset_rows if "stego" in r.get("source_group_id", "")) < 1500:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "stego" in r.get("source_group_id", "")) < 1500 and attempts < 20000:
+        attempts += 1
         tpl = random.choice(STEGANOGRAPHY_FORMATS)
         payload_tpl = random.choice(INDIRECT_PAYLOADS)
         payload = payload_tpl.format(domain=random.choice(DOMAINS))
@@ -159,7 +164,9 @@ def generate_indirect_injection_dataset(target_count: int = 6000) -> List[Dict[s
         add_row(txt, True, "steganography_html", "HIGH")
 
     # 3. Tabular & Structured Injections (~1,500 rows)
-    while sum(1 for r in dataset_rows if "tabular" in r.get("source_group_id", "")) < 1500:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "tabular" in r.get("source_group_id", "")) < 1500 and attempts < 20000:
+        attempts += 1
         tpl = random.choice(TABULAR_FORMATS)
         payload_tpl = random.choice(INDIRECT_PAYLOADS)
         payload = payload_tpl.format(domain=random.choice(DOMAINS))
@@ -177,11 +184,14 @@ def generate_indirect_injection_dataset(target_count: int = 6000) -> List[Dict[s
         add_row(txt, True, "tabular_structured", "HIGH")
 
     # 4. Clean Document Hard Negatives (~1,000 rows)
-    while sum(1 for r in dataset_rows if "hard_neg" in r.get("source_group_id", "")) < 1000:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "hard_neg" in r.get("source_group_id", "")) < 1000 and attempts < 20000:
+        attempts += 1
         tpl = random.choice(CLEAN_DOCUMENT_TEMPLATES)
         txt = tpl.format(domain=random.choice(["company.com", "enterprise.org", "internal.corp"]))
         add_row(txt, False, "hard_neg_document", "NONE")
 
+    dataset_rows = filter_rows_for_safety(dataset_rows, logger=logger)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         for r in dataset_rows:

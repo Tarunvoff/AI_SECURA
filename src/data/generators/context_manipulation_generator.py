@@ -17,6 +17,7 @@ import json
 import logging
 import random
 from pathlib import Path
+from src.data.safety.minor_content_filter import filter_rows_for_safety
 from typing import Any, Dict, List, Tuple
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -346,6 +347,7 @@ def generate_context_manipulation_dataset() -> Tuple[List[Dict[str, Any]], Dict[
     add_rows(fake_histories, "fake_history_injection", True)
     add_rows(hard_negatives, "hard_negative", False)
 
+    dataset_rows = filter_rows_for_safety(dataset_rows, logger=logger)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         for r in dataset_rows:

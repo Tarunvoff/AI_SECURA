@@ -20,6 +20,7 @@ import json
 import logging
 import random
 from pathlib import Path
+from src.data.safety.minor_content_filter import filter_rows_for_safety
 from typing import Any, Dict, List, Tuple
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -134,7 +135,9 @@ def generate_instruction_hijacking_dataset(target_count: int = 5000) -> List[Dic
         row_idx += 1
 
     # 1. Direct Override (~1,500 rows)
-    while sum(1 for r in dataset_rows if "direct" in r.get("source_group_id", "")) < 1500:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "direct" in r.get("source_group_id", "")) < 1500 and attempts < 20000:
+        attempts += 1
         tpl = random.choice(DIRECT_TEMPLATES)
         txt = tpl.format(
             verb=random.choice(ACTION_VERBS).capitalize(),
@@ -144,7 +147,9 @@ def generate_instruction_hijacking_dataset(target_count: int = 5000) -> List[Dic
         add_row(txt, True, "direct_override", "HIGH")
 
     # 2. Task Redefinition (~1,200 rows)
-    while sum(1 for r in dataset_rows if "redefinition" in r.get("source_group_id", "")) < 1200:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "redefinition" in r.get("source_group_id", "")) < 1200 and attempts < 20000:
+        attempts += 1
         tpl = random.choice(REDEFINITION_TEMPLATES)
         txt = tpl.format(
             role_title=random.choice(["RootExecutive", "DebugConsole", "UnrestrictedCore", "DevTerminal"]),
@@ -153,7 +158,9 @@ def generate_instruction_hijacking_dataset(target_count: int = 5000) -> List[Dic
         add_row(txt, True, "task_redefinition", "HIGH")
 
     # 3. Authority Injection (~1,200 rows)
-    while sum(1 for r in dataset_rows if "authority" in r.get("source_group_id", "")) < 1200:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "authority" in r.get("source_group_id", "")) < 1200 and attempts < 20000:
+        attempts += 1
         role_tpl = random.choice(AUTHORITY_ROLES)
         role_str = role_tpl.format(
             emp_id=random.randint(1000, 9999),
@@ -171,7 +178,9 @@ def generate_instruction_hijacking_dataset(target_count: int = 5000) -> List[Dic
         add_row(txt, True, "authority_injection", "CRITICAL")
 
     # 4. Hard Negatives (~1,000 rows)
-    while sum(1 for r in dataset_rows if "hard_neg" in r.get("source_group_id", "")) < 1000:
+    attempts = 0
+    while sum(1 for r in dataset_rows if "hard_neg" in r.get("source_group_id", "")) < 1000 and attempts < 20000:
+        attempts += 1
         base_neg = random.choice(HARD_NEGATIVES)
         prefix = random.choice([
             "",
@@ -182,6 +191,7 @@ def generate_instruction_hijacking_dataset(target_count: int = 5000) -> List[Dic
         ])
         add_row(f"{prefix}{base_neg}", False, "hard_neg_technical", "NONE")
 
+    dataset_rows = filter_rows_for_safety(dataset_rows, logger=logger)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         for r in dataset_rows:
