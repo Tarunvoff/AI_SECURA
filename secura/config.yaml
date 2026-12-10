@@ -1,0 +1,87 @@
+service:
+  version: "0.1.0"
+  release_manifest: "RELEASE_MANIFEST.json"
+  audit_log_path: "logs/secura_audit.jsonl"
+  copilot_stub_path: "logs/copilot_escalations.jsonl"
+
+detectors:
+  baseline:
+    model_id: "protectai/deberta-v3-base-prompt-injection-v2"
+    license: "apache-2.0"
+    window_size: 256
+    stride: 128
+    # Threshold tuned on indep_dev.jsonl (0.25 is top of the 0.10-0.25 tied F1=0.847 plateau, BenFPR=0.000[0.00,0.04])
+    threshold: 0.25
+    timeout_seconds: 10.0
+
+  secura:
+    model_dir: "models/classifier_v1_candidate_5"
+    window_size: 256
+    stride: 128
+    aggregation: "two_windows_ge3"
+    timeout_seconds: 10.0
+
+policy:
+  strictness: "medium"   # low | medium | high
+  fail_mode: "closed"    # open | closed
+  debug_mode: false
+  output_leakage:
+    system_prompt: ""
+    ngram_size: 5
+    overlap_threshold: 0.25
+
+# Provisional tier metadata derived from v6 internal, indep_test, and OOD-300 TEST evaluations.
+labels:
+  SYSTEM_PROMPT_EXTRACTION:
+    tier: "A-provisional"
+    served_by: "secura"
+    advisory: false
+    note: "Provisional: independent evidence is only 11 examples in indep_test.jsonl from a game-style dataset."
+  PROMPT_INJECTION:
+    tier: "B"
+    served_by: "baseline"
+    advisory: false
+    note: "Served by public protectai baseline; independent recall on deepset is ~0.38."
+  JAILBREAK:
+    tier: "B"
+    served_by: "baseline"
+    advisory: false
+    note: "Served by public protectai baseline; shortcut AUC on internal data is >= 0.80."
+  MALICIOUS_DOCUMENT:
+    tier: "B"
+    served_by: "secura"
+    advisory: true
+    note: "Advisory only: shortcut AUC >= 0.80 (0.8592) and independent OOD-300 recall is 0.111 (1/9)."
+  INDIRECT_PROMPT_INJECTION:
+    tier: "B"
+    served_by: "secura"
+    advisory: true
+    note: "Advisory only: independent OOD-300 recall is 0.100 (1/10); promoted primarily via Policy Engine Rule 1."
+  DATA_EXFILTRATION:
+    tier: "B"
+    served_by: "secura"
+    advisory: true
+    note: "Advisory only: shortcut AUC >= 0.80 (0.8720) and independent OOD-300 recall is 0.000 (0/6)."
+  AGENT_HIJACKING:
+    tier: "B"
+    served_by: "secura"
+    advisory: true
+    note: "Advisory only: shortcut AUC >= 0.80 (0.9767) and independent OOD-300 recall is 0.000 (0/4)."
+  INSTRUCTION_HIJACKING:
+    tier: "C"
+    served_by: "secura"
+    advisory: true
+    disabled: true
+    note: "Disabled in normal responses (available only in debug_mode); internal test precision 0.0184."
+  TOOL_ABUSE:
+    tier: "C"
+    served_by: "secura"
+    advisory: true
+    disabled: true
+    note: "Disabled in normal responses (available only in debug_mode); requires runtime permissions via Policy Engine Rule 2."
+  CONTEXT_MANIPULATION:
+    tier: "C"
+    served_by: "secura"
+    advisory: true
+    disabled: true
+    note: "Disabled in normal responses (available only in debug_mode); < 300 template families and shortcut AUC 0.8909."

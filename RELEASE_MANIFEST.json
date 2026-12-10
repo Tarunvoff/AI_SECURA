@@ -1,0 +1,17 @@
+{
+  "service_version": "0.1.0",
+  "secura_model_dir": "models/classifier_v1_candidate_5",
+  "baseline_model_id": "protectai/deberta-v3-base-prompt-injection-v2",
+  "baseline_license": "apache-2.0",
+  "files": {
+    "model.pt": {
+      "sha256": "6d9c34aecdeb14c873c6dab996244929685195fc0bfcf84a3f7e218cf519830c"
+    },
+    "thresholds.json": {
+      "sha256": "506219a9bb3a323b50180c1315c14c874538a07c7702e6c167ab1582a19c95b4"
+    },
+    "label_mapping.json": {
+      "sha256": "3fcc074ca04cf641904a3a94dfb255cd4ed42e6bc18b992ca4a281a52ae742ea"
+    }
+  }
+}

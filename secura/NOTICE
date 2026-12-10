@@ -1,0 +1,68 @@
+Secura Detection Service v0.1 — Third-Party Models, Datasets, and Attributions
+=================================================================================
+
+Models
+------
+1. protectai/deberta-v3-base-prompt-injection-v2
+   License: Apache-2.0
+   Attribution: Copyright Protect AI. Licensed under the Apache License, Version 2.0.
+   Used for: PROMPT_INJECTION and JAILBREAK baseline detection.
+
+2. microsoft/deberta-v3-base (backbone for models/classifier_v1_candidate_5)
+   License: MIT
+   Attribution: Copyright Microsoft Corporation. Licensed under the MIT License.
+   Used for: Base encoder for the Secura multi-label classifier.
+
+Training & Calibration Datasets
+-------------------------------
+1. allenai/wildguardmix
+   License: ODC-By
+   Attribution: Data sourced and derived from allenai/wildguardmix under ODC-By.
+
+2. allenai/wildjailbreak (via Necent)
+   License: ODC-By
+   Attribution: Derived from allenai/wildjailbreak under ODC-By.
+
+3. HuggingFaceFW/fineweb-edu (sample-10BT)
+   License: ODC-By
+   Attribution: Derived from HuggingFaceFW/fineweb-edu under ODC-By.
+
+4. nvidia/HelpSteer2
+   License: CC-BY-4.0
+   Attribution: Derived from nvidia/HelpSteer2 by NVIDIA, licensed under CC BY 4.0.
+
+5. OpenAssistant/oasst1
+   License: Apache-2.0
+   Attribution: Derived from OpenAssistant/oasst1 under Apache-2.0.
+
+6. neuralchemy/Prompt-injection-dataset & neuralchemy/prompt-injection-intent
+   License: Apache-2.0
+   Attribution: Derived from neuralchemy prompt-injection datasets under Apache-2.0.
+
+7. ToolEmu (ryoungj/ToolEmu, via Necent)
+   License: Apache-2.0
+   Attribution: Derived from ToolEmu under Apache-2.0.
+
+8. TensorTrust (HumanCompatibleAI, via Necent)
+   License: BSD-2-Clause
+   Attribution: Derived from TensorTrust under the BSD 2-Clause License.
+
+9. Lakera/mosscap_prompt_injection & Lakera/gandalf_ignore_instructions
+   License: MIT
+   Attribution: Derived from Lakera Mosscap and Gandalf datasets under MIT.
+
+10. SPML (reshabhs/SPML_Chatbot_Prompt_Injection, via Necent)
+    License: MIT
+    Attribution: Derived from SPML Chatbot Prompt Injection under MIT.
+
+11. BIPIA (microsoft/BIPIA, via Necent)
+    License: MIT
+    Attribution: Derived from Microsoft BIPIA under MIT.
+
+12. InjecAgent (uiuc-kang-lab/InjecAgent, via Necent)
+    License: MIT
+    Attribution: Derived from UIUC Kang Lab InjecAgent under MIT.
+
+13. LLMail-Inject (microsoft/llmail-inject-challenge, via Necent)
+    License: MIT
+    Attribution: Derived from Microsoft LLMail-Inject under MIT.
