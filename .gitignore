@@ -13,9 +13,9 @@ dist/
 .pytest_cache/
 .coverage
 htmlcov/
-data/raw/
-data/processed/
-data/splits/
-data/
-models/
+/data/raw/
+/data/processed/
+/data/splits/
+/data/
+/models/
 .cache/
